@@ -102,21 +102,28 @@
 
   var serverOk = null; // null 未知 / true / false
   var serverCheck = null;
+  var serverRetryAt = 0; // 连不上时，隔几秒允许再试，避免一次失败就永久判死
 
-  function checkServer() {
-    if (serverOk !== null) return Promise.resolve(serverOk);
-    if (!serverCheck) {
-      serverCheck = fetch('/api/tts/health', { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) {
-          serverOk = !!(j && j.ok);
-          return serverOk;
-        })
-        .catch(function () {
-          serverOk = false;
-          return false;
-        });
+  function checkServer(force) {
+    var now = Date.now();
+    if (!force) {
+      if (serverOk === true) return Promise.resolve(true);
+      if (serverOk === false && now < serverRetryAt) return Promise.resolve(false);
     }
+    if (serverCheck) return serverCheck;
+    serverCheck = fetch('/api/tts/health', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        serverOk = !!(j && j.ok);
+      })
+      .catch(function () {
+        serverOk = false;
+      })
+      .then(function () {
+        if (!serverOk) serverRetryAt = Date.now() + 3000;
+        serverCheck = null;
+        return serverOk === true;
+      });
     return serverCheck;
   }
 
@@ -161,11 +168,17 @@
         a.play().then(function () { a.pause(); }).catch(function () {});
       } catch (e) { /* 忽略 */ }
     }
-    if (serverOk === null) checkServer();
+    checkServer();
   }
   document.addEventListener('touchstart', unlockAudio, { passive: true });
   document.addEventListener('mousedown', unlockAudio, { passive: true });
   document.addEventListener('keydown', unlockAudio);
+
+  // 切回前台 / 网络恢复时重新探测，避免一次连不上就再也播不了
+  window.addEventListener('online', function () { checkServer(true); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkServer();
+  });
 
   var net = {
     queue: [],
@@ -252,6 +265,8 @@
     pump();
   }
 
+  var SERVER_TIP = '连不上电脑上的小站服务：请确认手机和电脑连同一个 Wi-Fi，再刷新本页';
+
   function speakNet(u) {
     if (!u.text) {
       fire(u, 'end');
@@ -262,14 +277,15 @@
       enqueue(u);
       return;
     }
-    if (serverOk === false) {
-      notify('服务器语音未就绪，请用 npm start 启动小站服务');
+    if (serverOk === false && Date.now() < serverRetryAt) {
+      notify(SERVER_TIP);
       fire(u, 'error', { type: 'error', target: u, error: 'server-unavailable' });
       return;
     }
-    checkServer().then(function (ok) {
+    // 未知或已过冷却期：再试一次（网络恢复后能自动接上）
+    checkServer(true).then(function (ok) {
       if (!ok) {
-        notify('服务器语音未就绪，请用 npm start 启动小站服务');
+        notify(SERVER_TIP);
         fire(u, 'error', { type: 'error', target: u, error: 'server-unavailable' });
         return;
       }

@@ -285,7 +285,7 @@ button.heat-cell.selected { outline: 2px solid var(--accent); outline-offset: 1p
 .trend-bar { background: #eef1f6; border-radius: 6px; height: 12px; overflow: hidden; }
 .trend-bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
 .trend-row .num { color: var(--muted); text-align: right; }
-.bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; padding-top: 6px; }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; padding-top: 6px; width: 100%; }
 .bar-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; height: 100%; }
 .bar-col i { display: block; width: 100%; max-width: 28px; background: #8fb3f8; border-radius: 4px 4px 0 0; min-height: 2px; }
 .bar-col span { font-size: 11px; color: var(--muted); white-space: nowrap; }
@@ -772,7 +772,9 @@ html[data-theme="dark"] .word-pop .wp-tag { background: #242c38; }
 .poster-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .poster-download { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; background: #e7efff; color: var(--accent-dark); font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #bfd3ff; }
 .poster-download:hover { background: #d9e6ff; }
-.forecast-bars { height: 130px; }
+.forecast-bars { height: auto; min-height: 130px; flex-wrap: wrap; align-content: flex-end; }
+.forecast-bars .bar-col { height: auto; min-height: 110px; }
+.forecast-bars .forecast-note { flex: 0 0 100%; text-align: center; }
 .forecast-bars .bar-col span { font-size: 10px; }
 
 html[data-theme="dark"] .bank-prog { background: rgba(152, 162, 179, 0.28); }
@@ -1387,4 +1389,237 @@ html[data-theme="dark"] .score-good, html[data-theme="dark"] .score-bad { backgr
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* ================= 手机版布局（v0.9.7）=================
+   720px 以下按手机的用法重排：顶栏压到两行、6 个 tab 变成底部固定导航、
+   内容单列、触控目标放大。桌面（>720px）完全不受影响。 */
+@media (max-width: 720px) {
+  html, body { overflow-x: hidden; }
+  body { -webkit-text-size-adjust: 100%; }
+
+  /* 输入控件统一 16px：iOS 上小于 16px 会触发整页放大 */
+  input, textarea, select { font-size: 16px; }
+
+  /* ---- 顶栏：标题一行，控件一行 ---- */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 8px 12px 6px;
+    background: var(--topbar-bg);
+  }
+  .topbar h1 { font-size: 16px; margin: 0; flex: 0 0 auto; }
+  .voice-bar {
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .voice-bar label { gap: 4px; flex: 0 0 auto; }
+  .voice-bar select { max-width: 96px; padding: 4px 6px; font-size: 16px; }
+  #btn-theme { padding: 6px 10px; font-size: 13px; flex: 0 0 auto; }
+  .streak-bar {
+    padding: 4px 10px;
+    font-size: 11.5px;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* 顶栏只留连续天数，今日明细去统计页看 */
+  .streak-bar span:nth-child(2) { display: none; }
+
+  /* ---- 底部固定 tab 导航 ---- */
+  .tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0;
+    padding: 2px 2px calc(2px + env(safe-area-inset-bottom, 0px));
+    background: var(--topbar-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    border-top: 1px solid var(--glass-border, var(--chip-border));
+    box-shadow: 0 -8px 24px -20px rgba(30, 41, 90, 0.7);
+    overflow: visible;
+    z-index: 70;
+  }
+  .tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    padding: 8px 0 6px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: none;
+  }
+  .tab:hover { background: transparent; transform: none; }
+  .tab.active {
+    background: transparent;
+    color: var(--accent-dark);
+    font-weight: 700;
+    box-shadow: none;
+  }
+  .tab.active::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 50%;
+    width: 20px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    transform: translateX(-50%);
+    background: var(--grad-primary);
+  }
+
+  /* ---- 内容区 ---- */
+  main {
+    padding: 10px 12px calc(88px + env(safe-area-inset-bottom, 0px));
+    max-width: 100%;
+  }
+  main > * + * { margin-top: 12px; }
+  .panel { gap: 12px; }
+
+  /* ---- 词库按钮：两列网格 ---- */
+  .bank-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .bank-btn {
+    position: relative;
+    justify-content: space-between;
+    padding: 11px 12px 14px;
+    font-size: 14px;
+    min-width: 0;
+    text-align: left;
+  }
+  .bank-count { font-size: 11px; }
+
+  /* ---- 今日统计：两列 ---- */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    align-items: baseline;
+  }
+  .stats-row > * { min-width: 0; }
+  .stats-row b { font-size: 14.5px; }
+
+  /* ---- 单词卡片 ---- */
+  .card {
+    padding: 18px 14px;
+    min-height: auto;
+    border-radius: 18px;
+    gap: 10px;
+  }
+  .word { font-size: 36px; line-height: 1.2; }
+  .phonetic { font-size: 16px; }
+  .meaning { font-size: 19px; }
+
+  .card-actions { gap: 8px; width: 100%; justify-content: stretch; }
+  .card-actions > button {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+  .play-btn { flex: 1 1 calc(50% - 4px); min-height: 48px; font-size: 16px; }
+
+  /* 评分三键等分，别让「1 分钟后再来」把按钮撑歪 */
+  .grade-row { gap: 8px; }
+  .grade-btn { flex: 1 1 0; min-width: 0; padding: 10px 6px; font-size: 15px; }
+  .grade-btn small { font-size: 10.5px; white-space: nowrap; }
+
+  /* 手机没有键盘，快捷键提示不显示 */
+  .grade-row + .hint { display: none; }
+
+  /* ---- 例句 ---- */
+  .examples { gap: 10px; margin-top: 6px; }
+  .example-item { padding: 10px; gap: 8px; }
+  .example-en { font-size: 15.5px; line-height: 1.6; }
+  .example-foot { gap: 8px; }
+  .example-play,
+  .example-score-btn { min-height: 36px; padding: 6px 14px; font-size: 13.5px; }
+  .example-zh { flex: 1 1 100%; min-width: 0; font-size: 13.5px; line-height: 1.55; }
+
+  /* ---- 折叠面板：加大可点区域 ---- */
+  .add-box summary,
+  .plan-box summary {
+    padding: 10px 0;
+    font-size: 14px;
+  }
+
+  /* ---- 播放 / 选题型设置行 ---- */
+  .play-row { gap: 8px; }
+  .play-row .hint { flex-basis: 100%; }
+
+  /* ---- 听写：场景 / 难度 上下排，避免挤在一行 ---- */
+  .scene-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .scene-row label {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    white-space: nowrap;
+  }
+  .scene-row select { width: 100%; max-width: none; font-size: 16px; padding: 8px 10px; }
+  #d-input { min-height: 88px; }
+
+  /* ---- toast：抬到导航栏之上，不再压住例句 ---- */
+  .toast {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 28px);
+    font-size: 14px;
+    padding: 10px 16px;
+  }
+
+  /* ---- 帮助等浮层：手机上可滚动 ---- */
+  .overlay { align-items: flex-start; padding: 16px 12px; overflow-y: auto; }
+  .overlay-card { width: 100%; max-height: none; }
+
+  /* ---- 顶部提示条：文案一行、按钮换到下一行 ---- */
+  .banner { font-size: 13px; line-height: 1.6; padding: 10px 12px; gap: 8px; }
+  .banner .banner-actions { flex-basis: 100%; justify-content: flex-end; margin-left: 0; }
+
+  /* ---- 小按钮放大到手指好点 ---- */
+  button.small,
+  .ghost.small { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+  .banner button { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+
+  /* ---- 演讲稿正文 ---- */
+  .sp-card { padding: 14px; }
+  .sp-para-en { font-size: 16.5px; line-height: 1.85; }
+  .sent-actions { gap: 4px; opacity: 1; }
+  .sent-actions button { min-height: 30px; padding: 3px 9px; font-size: 12.5px; }
+  .sp-para-tools { gap: 8px; }
+  .sp-para-tools button,
+  .sp-para-tools button.sp-zh-btn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+
+  /* 底部导航在深色主题下同样走透明 + 指示条，不要变成一整块渐变按钮 */
+  html[data-theme="dark"] .tab,
+  html[data-theme="dark"] .tab.active {
+    background: transparent;
+    box-shadow: none;
+  }
+  html[data-theme="dark"] .tab.active { color: #b9cdff; }
 }

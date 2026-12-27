@@ -6750,6 +6750,8 @@ function switchTab(name) {
   } else if (name === 'stats') {
     renderStats();
   }
+  // 切页后回到顶部：手机上导航固定在底部，不回到顶部会停在上一个页面的滚动位置
+  if (window.scrollY > 0) window.scrollTo(0, 0);
 }
 
 function dateStamp() {
