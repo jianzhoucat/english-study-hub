@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>英语自学小站</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>英语自学小站</h1>
+    <nav class="tabs">
+      <button class="tab active" data-tab="vocab">背单词</button>
+      <button class="tab" data-tab="dictation">听写</button>
+      <button class="tab" data-tab="shadow">跟读</button>
+      <button class="tab" data-tab="speech">演讲</button>
+      <button class="tab" data-tab="listening">听力</button>
+      <button class="tab" data-tab="stats">统计</button>
+    </nav>
+    <div class="voice-bar">
+      <label>语速 <select id="rate-select">
+        <option value="0.7">0.7x</option>
+        <option value="0.85">0.85x</option>
+        <option value="1">1.0x</option>
+        <option value="1.15">1.15x</option>
+        <option value="1.3">1.3x</option>
+      </select></label>
+      <button id="btn-theme" class="ghost small" type="button" title="切换深色 / 浅色模式">深色</button>
+      <div id="streak-bar" class="streak-bar"></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="global-bar">
+      <input id="gs-input" type="search" placeholder="全局查词：输入单词或中文释义，查四级 / 六级 / 日常口语 / 我的词库（按 / 聚焦）" autocomplete="off" spellcheck="false">
+      <div id="global-results" class="global-results hidden"></div>
+    </div>
+    <div id="vacation-banner" class="banner warn hidden"></div>
+    <div id="voice-warn" class="banner warn hidden"></div>
+    <div id="backup-warn" class="banner warn hidden"></div>
+    <div id="update-banner" class="banner info hidden"></div>
+
+    <section id="tab-vocab" class="panel">
+      <div class="bank-bar">
+        <button class="bank-btn" data-bank="cet4">四级词汇 <span class="bank-count"></span><span class="bank-prog" aria-hidden="true"><i></i></span></button>
+        <button class="bank-btn" data-bank="cet6">六级词汇 <span class="bank-count"></span><span class="bank-prog" aria-hidden="true"><i></i></span></button>
+        <button class="bank-btn" data-bank="daily">日常口语 <span class="bank-count"></span><span class="bank-prog" aria-hidden="true"><i></i></span></button>
+        <button class="bank-btn" data-bank="mine">我的词库 <span class="bank-count"></span><span class="bank-prog" aria-hidden="true"><i></i></span></button>
+      </div>
+      <div id="bank-plan" class="bank-plan hint"></div>
+      <div class="stats-row">
+        <span>今日新词 <b id="v-new-today">0/20</b></span>
+        <span title="到点的复习词；今日新词排在复习之后">今日待复习 <b id="v-due">0</b><span id="v-due-note" class="due-note"></span></span>
+        <span>未学习 <b id="v-unlearned">0</b></span>
+        <span>已掌握 <b id="v-mastered">0</b></span>
+      </div>
+      <div id="today-plan" class="today-plan"></div>
+      <details class="plan-box">
+        <summary>每日计划设置</summary>
+        <div class="plan-form">
+          <label>每日新词上限（0 = 不上新词） <input id="plan-new" type="number" min="0" max="200" step="1"></label>
+          <label>每日复习上限（0 = 不限） <input id="plan-review" type="number" min="0" max="999" step="1"></label>
+          <label>听写每日目标（句） <input id="plan-dict" type="number" min="0" max="100" step="1"></label>
+          <label>跟读每日目标（句） <input id="plan-shadow" type="number" min="0" max="100" step="1"></label>
+          <label>演讲每日目标（分钟，0 = 不安排） <input id="plan-speech" type="number" min="0" max="240" step="1"></label>
+        </div>
+        <div id="plan-warn" class="plan-warn hidden"></div>
+        <div class="vacation-row">
+          <span class="hint">假期模式：把所有已学词的到期时间顺延，期间暂停解锁新词</span>
+          <select id="vacation-days">
+            <option value="3">暂停 3 天</option>
+            <option value="7">暂停 7 天</option>
+            <option value="14">暂停 14 天</option>
+          </select>
+          <button id="btn-vacation" class="ghost small" type="button">开始休假</button>
+        </div>
+        <p class="hint">新词按天分批解锁，未解锁的词不进入复习队列；修改后立即生效。</p>
+      </details>
+      <details class="add-box">
+        <summary>添加单词 / 批量导入</summary>
+        <form id="add-form" class="add-form">
+          <input id="add-word" placeholder="单词，如 abandon" autocomplete="off" required>
+          <input id="add-phonetic" placeholder="音标（可选），如 /əˈbændən/" autocomplete="off">
+          <input id="add-meaning" placeholder="中文释义，如 v. 放弃；抛弃" autocomplete="off" required>
+          <input id="add-example" placeholder="例句（可选）" autocomplete="off">
+          <button type="submit">添加</button>
+        </form>
+        <div class="bulk">
+          <p class="hint">批量导入：每行一个，格式 <code>单词 | 释义 | 例句(可选)</code></p>
+          <textarea id="bulk-input" rows="4" placeholder="resilient | adj. 有韧性的 | She is a resilient person."></textarea>
+          <button id="bulk-btn" type="button">批量导入</button>
+        </div>
+      </details>
+      <details id="manage-box" class="add-box manage-box">
+        <summary>词库管理（搜索 / 编辑 / 删除 / 重置进度）</summary>
+        <div class="manage-head">
+          <input id="mg-search" placeholder="搜索我的词库：单词或释义" autocomplete="off">
+          <select id="mg-filter" title="筛选我的词库">
+            <option value="all">全部</option>
+            <option value="learning">学习中</option>
+            <option value="new">未学习</option>
+            <option value="mastered">已掌握</option>
+            <option value="leech">顽固词</option>
+            <option value="suspended">已挂起</option>
+            <option value="deferred">待明日新词</option>
+          </select>
+          <button id="mg-reset" class="ghost small" type="button">重置当前词库进度</button>
+        </div>
+        <p class="hint">下面列出「我的词库」的单词；删除会同时删掉该词的学习进度；重置进度不会删除自建词。日常口语里与四六级重合的词共用同一张卡片，重置时进度会一起清空。忘了 5 次以上的词会标为“顽固词”，可以挂起或改例句。</p>
+        <div id="mg-list" class="mg-list"></div>
+      </details>
+      <div class="play-row autoplay-row">
+        <button id="v-autoplay" class="ghost" type="button">▶ 连播</button>
+        <label>间隔 <select id="ap-gap">
+          <option value="2">2 秒</option>
+          <option value="3">3 秒</option>
+          <option value="5">5 秒</option>
+          <option value="8">8 秒</option>
+        </select></label>
+        <label class="ap-check"><input id="ap-example" type="checkbox"> 读例句</label>
+        <label>睡眠定时 <select id="ap-sleep">
+          <option value="0">不定时</option>
+          <option value="15">15 分钟</option>
+          <option value="30">30 分钟</option>
+          <option value="45">45 分钟</option>
+        </select><span id="ap-sleep-left" class="hint"></span></label>
+        <span class="hint">自动朗读并翻到下一个，不评分、不影响复习进度；P 键启停；勾选“读例句”会读完三条例句，每词耗时更长</span>
+      </div>
+      <div class="play-row setting-row">
+        <label>复习题型 <select id="quiz-mode">
+          <option value="flip">翻卡自评（默认）</option>
+          <option value="mix">混合题型</option>
+        </select></label>
+        <label class="ap-check"><input id="auto-read-new" type="checkbox"> 切到新词自动朗读</label>
+        <span class="hint">混合题型：看词选义 / 看义选词 / 听音拼写 / 例句填空 / 听音选义，答对记为“记得”，答错记为“忘了”</span>
+      </div>
+      <div class="play-row game-row">
+        <button id="btn-match" class="ghost" type="button">中英连连看</button>
+        <button id="btn-challenge" class="ghost" type="button">60 秒限时挑战</button>
+        <span class="hint">连连看配对 6 组单词和释义；限时挑战每天一次，看词选义 60 秒，成绩计入统计，不改变复习进度</span>
+      </div>
+      <div id="game-panel" class="game-panel hidden"></div>
+      <div id="v-card" class="card"></div>
+      <div id="v-nav" class="nav-row">
+        <button id="v-prev" class="ghost">← 上一个</button>
+        <span id="v-pos" class="hint"></span>
+        <button id="v-next" class="ghost">下一个 →</button>
+      </div>
+    </section>
+
+    <section id="tab-dictation" class="panel hidden">
+      <div class="sentence-head">
+        <span id="d-progress"></span>
+        <span id="d-combo" class="combo-inline"></span>
+        <span id="d-stats" class="hint"></span>
+      </div>
+      <div class="scene-row">
+        <label>场景 <select id="d-scene"></select></label>
+        <label>难度 <select id="d-level">
+          <option value="all">全部难度</option>
+          <option value="1">L1 基础</option>
+          <option value="2">L2 进阶</option>
+          <option value="3">L3 长难句</option>
+        </select></label>
+      </div>
+      <p class="hint">听句子，把听到的写下来；按回车对答案（空格键重播）；点“自动播放”会循环朗读当前句，对答案或切换页面后自动停止；也可以点“录音评分”读出来，看看哪里好、哪里不好</p>
+      <div class="play-row">
+        <button id="d-play">播放</button>
+        <button id="d-slow" class="ghost">慢速播放</button>
+        <button id="d-auto" class="ghost" type="button" aria-pressed="false">自动播放</button>
+      </div>
+      <div id="d-score-area" class="score-area">
+        <div class="play-row score-bar">
+          <button id="d-record" type="button" class="ghost">录音评分</button>
+          <span id="d-record-msg" class="hint"></span>
+        </div>
+        <div id="d-score-result" class="score-result"></div>
+      </div>
+      <div id="d-input-wrap">
+        <textarea id="d-input" rows="3" placeholder="在这里输入你听到的句子..." autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <div class="play-row">
+          <button id="d-submit">对答案</button>
+          <button id="d-giveup" class="ghost">听不出来，看答案</button>
+        </div>
+      </div>
+      <div id="d-result" class="result hidden"></div>
+      <div id="d-next-row" class="hidden">
+        <button id="d-next">下一句</button>
+      </div>
+    </section>
+
+    <section id="tab-shadow" class="panel hidden">
+      <div class="scene-row">
+        <label>场景 <select id="s-scene"></select></label>
+        <label>难度 <select id="s-level">
+          <option value="all">全部难度</option>
+          <option value="1">L1 基础</option>
+          <option value="2">L2 进阶</option>
+          <option value="3">L3 长难句</option>
+        </select></label>
+        <button id="s-clinic-btn" class="ghost small" type="button">发音诊所</button>
+      </div>
+      <div id="s-practice">
+        <div class="sentence-head">
+          <span id="s-progress"></span>
+          <span id="s-stats" class="hint"></span>
+        </div>
+        <p class="hint">先听原句，再点“录音评分”跟读（或按 R），停止后会给分并指出哪里好、哪里不好；有麦克风权限时才能录音。快捷键：空格 播放原句 · R 录音启停 · Enter 跟上了下一句</p>
+        <p id="s-text" class="sentence-text"></p>
+        <p id="s-zh" class="sentence-zh hidden"></p>
+        <div class="play-row">
+          <button id="s-play">播放原句</button>
+          <button id="s-slow" class="ghost">慢速播放</button>
+          <button id="s-zh-btn" class="ghost">看中文</button>
+        </div>
+        <div class="play-row">
+          <button id="s-record">录音评分</button>
+        </div>
+        <div id="s-score-msg" class="hint"></div>
+        <div id="s-score-result" class="score-result"></div>
+        <div class="play-row">
+          <button id="s-done" class="ghost">跟上了，下一句</button>
+          <button id="s-retry" class="ghost">再练一遍</button>
+        </div>
+      </div>
+      <div id="s-clinic" class="clinic hidden">
+        <div class="sentence-head">
+          <span id="clinic-progress"></span>
+          <button id="clinic-close" class="ghost small" type="button">← 返回跟读</button>
+        </div>
+        <p class="hint">选一组易混发音：先点 A / B 听示范，再点“录音”跟读，停止后会给出评分和发音反馈，可回放对比；练完一组点“完成本组”，会记入统计。</p>
+        <div id="clinic-list" class="clinic-list"></div>
+        <div id="clinic-detail" class="clinic-detail hidden"></div>
+      </div>
+    </section>
+
+    <section id="tab-speech" class="panel hidden">
+      <div id="sp-list-view" class="speech-view">
+        <div class="speech-toolbar">
+          <input id="sp-search" type="search" placeholder="搜索标题 / 演讲者" autocomplete="off">
+          <select id="sp-cat" aria-label="分类"></select>
+          <select id="sp-level" aria-label="难度">
+            <option value="all">全部难度</option>
+            <option value="1">L1 入门</option>
+            <option value="2">L2 进阶</option>
+            <option value="3">L3 挑战</option>
+          </select>
+          <select id="sp-sort" aria-label="排序">
+            <option value="rec">推荐排序</option>
+            <option value="year">按年代（新→旧）</option>
+            <option value="words">按词数（短→长）</option>
+          </select>
+          <button id="sp-new" class="ghost small" type="button">＋ 导入演讲</button>
+          <button id="sp-open-fav" class="ghost small" type="button">我的名段</button>
+        </div>
+        <div id="sp-summary" class="hint"></div>
+        <div id="sp-list" class="speech-list"></div>
+      </div>
+
+      <div id="sp-reader-view" class="speech-view hidden">
+        <div class="speech-reader-head">
+          <button id="sp-back" class="ghost small" type="button">← 返回列表</button>
+          <div class="speech-actions">
+            <button id="sp-mode" class="ghost small" type="button">显示全文</button>
+            <button id="sp-zh-all" class="ghost small" type="button">显示中文</button>
+            <button id="sp-play-all" class="small primary" type="button">▶ 朗读</button>
+            <button id="sp-stop" class="ghost small" type="button">停止</button>
+            <button id="sp-delete" class="ghost small hidden" type="button">删除这篇</button>
+          </div>
+        </div>
+        <div id="sp-meta" class="speech-meta"></div>
+        <div id="sp-notice" class="speech-notice hidden"></div>
+        <div id="sp-notes" class="speech-notes"></div>
+        <div id="sp-prompt" class="speech-prompt"></div>
+        <div id="sp-structure" class="speech-structure"></div>
+        <div id="sp-patterns" class="speech-patterns"></div>
+        <div id="sp-body" class="speech-body"></div>
+        <div id="sp-progress" class="hint speech-progress"></div>
+      </div>
+
+      <div id="sp-fav-view" class="speech-view hidden">
+        <div class="speech-reader-head">
+          <button id="sp-fav-back" class="ghost small" type="button">← 返回列表</button>
+          <div class="speech-actions">
+            <button id="sp-fav-send" class="ghost small" type="button">全部排入跟读队列</button>
+            <button id="sp-fav-clear" class="ghost small" type="button">清空收藏</button>
+          </div>
+        </div>
+        <h3>我的名段</h3>
+        <p class="hint">在演讲里点段落旁的「☆ 收藏」把喜欢的名段收进来；可以一键朗读、送去听写 / 跟读，或整段排入跟读队列。</p>
+        <div id="sp-fav-list" class="speech-list"></div>
+      </div>
+
+      <div id="sp-import-view" class="speech-view hidden">
+        <div class="speech-reader-head">
+          <button id="sp-import-back" class="ghost small" type="button">← 返回列表</button>
+        </div>
+        <h3>导入演讲</h3>
+        <form id="sp-import-form" class="speech-import">
+          <label>标题 <input id="spi-title" required></label>
+          <label>标题（中文，可选） <input id="spi-title-zh"></label>
+          <label>演讲者 <input id="spi-speaker" required></label>
+          <label>年份 <input id="spi-year" type="number" min="1500" max="2100" placeholder="如 2019"></label>
+          <label>场合（可选） <input id="spi-occasion"></label>
+          <label>难度
+            <select id="spi-level">
+              <option value="">自动估算</option>
+              <option value="1">L1 入门</option>
+              <option value="2">L2 进阶</option>
+              <option value="3">L3 挑战</option>
+            </select>
+          </label>
+          <label>出处链接（可选） <input id="spi-source" placeholder="https://..."></label>
+          <label class="full">英文正文（按空行分段，必填）
+            <textarea id="spi-body" rows="8" required></textarea>
+          </label>
+          <label class="full">中文翻译（可选：每段一行，与英文段落数一致）
+            <textarea id="spi-zh" rows="4"></textarea>
+          </label>
+          <div class="full import-actions">
+            <button type="submit" class="primary">保存到我的导入</button>
+            <span class="hint">单篇不超过 30KB；导入内容只保存在本机浏览器，导出备份时会一起带上（不含 C 层版权节选）。</span>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="tab-listening" class="panel hidden">
+      <div id="lst-list-view" class="speech-view">
+        <div class="speech-toolbar">
+          <input id="lst-search" type="search" placeholder="搜索标题 / 演讲者" autocomplete="off">
+          <select id="lst-level" aria-label="难度">
+            <option value="all">全部难度</option>
+            <option value="1">L1 入门</option>
+            <option value="2">L2 进阶</option>
+            <option value="3">L3 挑战</option>
+          </select>
+          <select id="lst-sort" aria-label="排序">
+            <option value="rec">推荐排序</option>
+            <option value="year">按年代（新→旧）</option>
+            <option value="words">按词数（短→长）</option>
+          </select>
+        </div>
+        <div id="lst-summary" class="hint"></div>
+        <p class="hint">逐句精听：只列适合精听的短篇（600 词以内，按主题分组；长篇演讲请在「演讲」页阅读）。可选 0.5–2 倍速、中英对照 / 纯英文 / 盲听、单句循环、A-B 复读和睡眠定时。音频由浏览器语音朗读合成，不是真人录音；进度会自动保存在本机，听完一篇计入当天打卡。</p>
+        <div id="lst-list" class="speech-list"></div>
+      </div>
+
+      <div id="lst-player-view" class="speech-view hidden">
+        <div class="speech-reader-head">
+          <button id="lst-back" class="ghost small" type="button">← 返回列表</button>
+          <div class="speech-actions">
+            <button id="lst-send-dict" class="ghost small" type="button">送去听写</button>
+            <button id="lst-send-shadow" class="ghost small" type="button">送去跟读</button>
+          </div>
+        </div>
+        <div id="lst-meta" class="speech-meta"></div>
+        <div id="lst-notice" class="speech-notice hidden"></div>
+        <div class="lst-controls">
+          <div class="play-row">
+            <button id="lst-play" class="primary small" type="button">▶ 播放</button>
+            <button id="lst-prev" class="ghost small" type="button">上一句</button>
+            <button id="lst-next" class="ghost small" type="button">下一句</button>
+            <button id="lst-loop" class="ghost small" type="button" aria-pressed="false">单句循环</button>
+            <button id="lst-a" class="ghost small" type="button">设 A 点</button>
+            <button id="lst-b" class="ghost small" type="button">设 B 点</button>
+            <button id="lst-ab-clear" class="ghost small" type="button">清除 AB</button>
+          </div>
+          <div class="play-row setting-row">
+            <label>语速 <select id="lst-rate">
+              <option value="0.5">0.5x</option>
+              <option value="0.7">0.7x</option>
+              <option value="1">1.0x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2.0x</option>
+            </select></label>
+            <label>字幕 <select id="lst-sub">
+              <option value="bilingual">中英对照</option>
+              <option value="en">纯英文</option>
+              <option value="blind">盲听（点开看中文）</option>
+            </select></label>
+            <label>睡眠定时 <select id="lst-sleep">
+              <option value="0">不定时</option>
+              <option value="15">15 分钟</option>
+              <option value="30">30 分钟</option>
+              <option value="45">45 分钟</option>
+            </select><span id="lst-sleep-left" class="hint"></span></label>
+            <span id="lst-progress" class="hint"></span>
+          </div>
+        </div>
+        <div id="lst-body" class="speech-body lst-body sub-bilingual"></div>
+      </div>
+    </section>
+
+    <section id="tab-stats" class="panel hidden">
+      <div class="stats-cards">
+        <div class="stat-card"><span>连续学习</span><b id="st-streak">0</b><small>天</small></div>
+        <div class="stat-card"><span>累计学习</span><b id="st-days">0</b><small>天</small></div>
+        <div class="stat-card"><span>已掌握单词</span><b id="st-mastered">0</b><small>个</small></div>
+        <div class="stat-card"><span>今日已学</span><b id="st-today">0 词 / 0 句</b></div>
+        <div class="stat-card"><span>已读演讲</span><b id="st-speeches-read">0</b><small>篇（读到 80% 以上）</small></div>
+        <div class="stat-card"><span>收藏名段</span><b id="st-speech-favs">0</b><small>段</small></div>
+        <div class="stat-card"><span>演讲生词</span><b id="st-speech-words">0</b><small>个</small></div>
+        <div class="stat-card"><span>今日最高连击</span><b id="st-combo">0</b><small>连对</small></div>
+        <div class="stat-card"><span>限时挑战最佳</span><b id="st-challenge-best">—</b><small>分</small></div>
+        <div class="stat-card"><span>连连看最快</span><b id="st-match-best">—</b><small>秒</small></div>
+        <div class="stat-card"><span>听完篇数</span><b id="st-listening-done">0</b><small>篇</small></div>
+        <div class="stat-card"><span>发音诊所</span><b id="st-clinic">0</b><small>组已练</small></div>
+      </div>
+      <div class="stat-section">
+        <h3>词汇量定级测试</h3>
+        <p class="hint">约 30 题、2–3 分钟：看词选义、自评认识与否，并混入少量假词检测“勾认识”的水分；结果只给估算区间和推荐计划，不会改动已有学习数据，除非你点“应用推荐计划”。</p>
+        <div id="lt-last" class="hint"></div>
+        <div class="play-row">
+          <button id="lt-start" class="primary small" type="button">开始定级测试</button>
+          <button id="lt-cancel" class="ghost small hidden" type="button">退出测试</button>
+        </div>
+        <div id="lt-box" class="lt-box hidden"></div>
+        <div id="lt-result" class="lt-result hidden"></div>
+      </div>
+      <div class="stat-section">
+        <h3>记忆强度分布（已引入的词）</h3>
+        <div id="st-memory" class="memory-summary"></div>
+        <p class="hint">记忆强度综合记忆盒等级（0–6）、距上次复习的时间、超期程度和遗忘次数估算（0–100）；不是精确科学指标，只用来发现薄弱词。</p>
+      </div>
+      <div class="stat-section">
+        <h3>未来 7 天到期预测</h3>
+        <div id="st-forecast" class="bars forecast-bars"></div>
+        <p class="hint">按当前复习进度推算每天到期的词数（含今天已到期但还没复习的）。</p>
+      </div>
+      <div class="stat-section">
+        <h3>打卡海报</h3>
+        <div class="play-row">
+          <button id="btn-poster" class="ghost small" type="button">生成今日打卡海报</button>
+          <span class="hint">Canvas 本地生成，不上传；生成后可长按或点下载保存</span>
+        </div>
+        <div id="poster-box" class="poster-box hidden"></div>
+      </div>
+      <div class="stat-section">
+        <h3>限时挑战成绩曲线</h3>
+        <div id="st-challenge" class="trend-list"></div>
+      </div>
+      <div class="stat-section">
+        <h3>近 30 天学习热力图</h3>
+        <div id="st-heat" class="heatmap" role="group" aria-label="近 30 天学习热力图，按星期排列"></div>
+        <div id="st-heat-detail" class="hint heat-detail" aria-live="polite"></div>
+        <div class="legend">
+          <span>少</span>
+          <i class="heat-cell lv0"></i><i class="heat-cell lv1"></i><i class="heat-cell lv2"></i><i class="heat-cell lv3"></i><i class="heat-cell lv4"></i>
+          <span>多</span>
+          <span class="hint">格子越深表示当天复习词数 + 听写句数 + 跟读句数 + 听完听力篇数 + 演讲/听力分钟越多；休假日记为“休”</span>
+        </div>
+      </div>
+      <div class="stat-section">
+        <h3>听写正确率（最近 7 个练习日）</h3>
+        <div id="st-dict" class="trend-list"></div>
+      </div>
+      <div class="stat-section">
+        <h3>词汇掌握量（从首个学习日起，最多近 14 天，box ≥ 4 的词数）</h3>
+        <div id="st-mastery" class="bars"></div>
+      </div>
+      <div class="stat-section">
+        <h3>错题本（听写 / 跟读里标记为模糊或忘了的句子）</h3>
+        <div id="st-wrong" class="wrong-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="word-pop" class="word-pop hidden"></div>
+  <div id="help-overlay" class="overlay hidden">
+    <div class="overlay-card" role="dialog" aria-modal="true" aria-label="快捷键帮助">
+      <div class="overlay-head">
+        <h3>快捷键</h3>
+        <button id="help-close" class="ghost small" type="button">关闭 (Esc)</button>
+      </div>
+      <div id="help-body"></div>
+      <p class="hint">按 ? 随时打开本浮层；Esc 或点击空白处关闭。</p>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

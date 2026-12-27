@@ -1,0 +1,12 @@
+{
+  "name": "english-self-study",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "本地英语自学小站：背单词(SRS) + 听写 + 影子跟读",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "build:sentences": "node scripts/build-sentences.mjs"
+  }
+}
