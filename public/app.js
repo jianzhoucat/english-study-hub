@@ -825,7 +825,8 @@ function defaultSentCard(text, scene = null) {
 
 /* ---------------- 朗读（浏览器自带语音合成） ---------------- */
 
-const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+// tts-fallback.js 会把兼容层挂到 __speechFacade（手机浏览器无内置朗读时改用服务端语音）
+const synth = window.__speechFacade || ('speechSynthesis' in window ? window.speechSynthesis : null);
 let voices = [];
 let allVoices = [];
 
